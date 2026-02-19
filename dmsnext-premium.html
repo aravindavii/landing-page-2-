@@ -1,0 +1,3034 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>DMSNEXT — Intelligent Document Lifecycle Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700;900&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet" />
+  <style>
+    /* ============================================================
+   TOKENS
+============================================================ */
+    :root {
+      --ink: #04090F;
+      --navy: #071832;
+      --navy2: #0B2448;
+      --blue: #1B4F8A;
+      --blue2: #2E6FBE;
+      --fire: #E8721A;
+      --fire2: #FF9444;
+      --cream: #F5F7FA;
+      --steel: #8BA3C4;
+      --white: #FFFFFF;
+      --glass: rgba(255, 255, 255, .06);
+      --glass-border: rgba(255, 255, 255, .12);
+      --glow: 0 0 40px rgba(232, 114, 26, .35);
+      --glow-blue: 0 0 40px rgba(30, 95, 165, .4);
+      --r: 12px;
+      --rl: 24px;
+      --t: .4s cubic-bezier(.23, 1, .32, 1);
+      --font-display: 'Bebas Neue', sans-serif;
+      --font-body: 'Outfit', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    /* ============================================================
+   RESET
+============================================================ */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    html {
+      scroll-behavior: smooth
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--ink);
+      color: var(--white);
+      overflow-x: hidden;
+      cursor: none
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none
+    }
+
+    ul {
+      list-style: none
+    }
+
+    button {
+      cursor: none;
+      border: none;
+      background: none;
+      font: inherit
+    }
+
+    ::selection {
+      background: var(--fire);
+      color: white
+    }
+
+    /* ============================================================
+   CUSTOM CURSOR
+============================================================ */
+    #cursor {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      mix-blend-mode: difference
+    }
+
+    #cursor-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--fire2);
+      position: fixed;
+      transform: translate(-50%, -50%);
+      transition: width .2s, height .2s, opacity .2s;
+      top: 0;
+      left: 0
+    }
+
+    #cursor-ring {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(232, 114, 26, .6);
+      position: fixed;
+      transform: translate(-50%, -50%);
+      top: 0;
+      left: 0;
+      transition: width .3s, height .3s, border-color .3s;
+      pointer-events: none
+    }
+
+    body.cursor-hover #cursor-dot {
+      width: 12px;
+      height: 12px;
+      background: white
+    }
+
+    body.cursor-hover #cursor-ring {
+      width: 52px;
+      height: 52px;
+      border-color: white
+    }
+
+    /* ============================================================
+   NOISE TEXTURE OVERLAY
+============================================================ */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      opacity: .4;
+      pointer-events: none;
+      z-index: 0
+    }
+
+    /* ============================================================
+   NAV
+============================================================ */
+    nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      padding: 20px 0;
+      transition: background .4s, backdrop-filter .4s, padding .4s
+    }
+
+    nav.solid {
+      padding: 12px 0;
+      background: rgba(4, 9, 15, .88);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, .06)
+    }
+
+    .nav-c {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 0 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+      z-index: 1
+    }
+
+    .logo-hex {
+      width: 36px;
+      height: 36px;
+      background: var(--fire);
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 1rem;
+      color: white
+    }
+
+    .logo-name {
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      letter-spacing: .08em;
+      color: white
+    }
+
+    .logo-name span {
+      color: var(--fire)
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 36px
+    }
+
+    .nav-links a {
+      font-size: 1.05rem;
+      font-weight: 500;
+      letter-spacing: .06em;
+      color: rgba(255, 255, 255, .55);
+      transition: color .2s;
+      position: relative;
+      text-transform: uppercase
+    }
+
+    .nav-links a::after {
+      content: '';
+      position: absolute;
+      bottom: -4px;
+      left: 0;
+      width: 0;
+      height: 1px;
+      background: var(--fire);
+      transition: width .3s
+    }
+
+    .nav-links a:hover {
+      color: white
+    }
+
+    .nav-links a:hover::after {
+      width: 100%
+    }
+
+    .nav-btn {
+      padding: 10px 22px;
+      background: var(--fire);
+      color: white;
+      border-radius: 6px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      transition: var(--t);
+      position: relative;
+      overflow: hidden
+    }
+
+    .nav-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, transparent 0%, rgba(255, 255, 255, .2) 50%, transparent 100%);
+      transform: translateX(-100%);
+      transition: transform .5s
+    }
+
+    .nav-btn:hover::before {
+      transform: translateX(100%)
+    }
+
+    .nav-btn:hover {
+      box-shadow: var(--glow);
+      transform: translateY(-1px)
+    }
+
+    .mob-toggle {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      padding: 6px;
+      cursor: none
+    }
+
+    .mob-toggle span {
+      width: 22px;
+      height: 2px;
+      background: white;
+      border-radius: 2px;
+      transition: var(--t)
+    }
+
+    /* ============================================================
+   HERO
+============================================================ */
+    #hero {
+      min-height: 100vh;
+      position: relative;
+      display: flex;
+      align-items: center;
+      overflow: hidden
+    }
+
+    #hero-canvas {
+      position: absolute;
+      inset: 0;
+      opacity: .6
+    }
+
+    .hero-geo-1 {
+      position: absolute;
+      right: -80px;
+      top: -60px;
+      width: 700px;
+      height: 700px;
+      background: linear-gradient(135deg, rgba(27, 79, 138, .5), transparent);
+      clip-path: polygon(40% 0%, 100% 0%, 100% 60%, 60% 100%, 0% 100%, 0% 40%);
+      pointer-events: none
+    }
+
+    .hero-geo-2 {
+      position: absolute;
+      left: -120px;
+      bottom: -80px;
+      width: 500px;
+      height: 500px;
+      background: linear-gradient(45deg, rgba(232, 114, 26, .15), transparent);
+      border-radius: 50%;
+      pointer-events: none
+    }
+
+    .hero-diag {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 120px;
+      background: linear-gradient(to bottom right, transparent 49.9%, var(--navy2) 50%);
+      pointer-events: none
+    }
+
+    .hero-inner {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 160px 40px 120px;
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1fr 480px;
+      gap: 80px;
+      align-items: center
+    }
+
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 16px;
+      border: 1px solid rgba(232, 114, 26, .4);
+      border-radius: 99px;
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      letter-spacing: .16em;
+      color: var(--fire);
+      text-transform: uppercase;
+      margin-bottom: 28px;
+      position: relative;
+      overflow: hidden
+    }
+
+    .hero-tag::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(232, 114, 26, .08)
+    }
+
+    .tag-pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--fire);
+      animation: tagPulse 1.8s infinite
+    }
+
+    @keyframes tagPulse {
+
+      0%,
+      100% {
+        opacity: 1;
+        box-shadow: 0 0 0 0 rgba(232, 114, 26, .4)
+      }
+
+      70% {
+        opacity: .7;
+        box-shadow: 0 0 0 8px transparent
+      }
+    }
+
+    h1.mega {
+      font-family: var(--font-display);
+      font-size: clamp(4.5rem, 8.5vw, 8rem);
+      line-height: .9;
+      letter-spacing: .02em;
+      margin-bottom: 32px;
+      text-transform: uppercase
+    }
+
+    h1.mega .line {
+      display: block;
+      overflow: hidden
+    }
+
+    h1.mega .word {
+      display: inline-block;
+      transform: translateY(110%);
+      animation: wordUp .8s cubic-bezier(.23, 1, .32, 1) forwards
+    }
+
+    h1.mega .l1 .word {
+      animation-delay: .1s
+    }
+
+    h1.mega .l2 .word {
+      animation-delay: .22s
+    }
+
+    h1.mega .l3 .word {
+      animation-delay: .34s
+    }
+
+    h1.mega .fire {
+      color: transparent;
+      -webkit-text-stroke: 2px var(--fire);
+      text-shadow: none
+    }
+
+    h1.mega .solid {
+      color: var(--fire)
+    }
+
+    @keyframes wordUp {
+      to {
+        transform: translateY(0)
+      }
+    }
+
+    .hero-sub {
+      font-size: 1.15rem;
+      color: rgba(255, 255, 255, .58);
+      line-height: 1.75;
+      max-width: 500px;
+      margin-bottom: 44px;
+      font-weight: 300
+    }
+
+    .hero-sub strong {
+      color: rgba(255, 255, 255, .85);
+      font-weight: 600
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap
+    }
+
+    .btn-fire {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 32px;
+      background: var(--fire);
+      color: white;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      transition: var(--t);
+      position: relative;
+      overflow: hidden
+    }
+
+    .btn-fire::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .15), transparent);
+      transform: translateX(-100%);
+      transition: transform .6s
+    }
+
+    .btn-fire:hover::after {
+      transform: translateX(100%)
+    }
+
+    .btn-fire:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 40px rgba(232, 114, 26, .45)
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 15px 32px;
+      border: 1.5px solid rgba(255, 255, 255, .2);
+      color: rgba(255, 255, 255, .8);
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 1.1rem;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      transition: var(--t)
+    }
+
+    .btn-ghost:hover {
+      border-color: rgba(255, 255, 255, .7);
+      color: white;
+      background: rgba(255, 255, 255, .06);
+      transform: translateY(-3px)
+    }
+
+    .btn-arrow {
+      width: 20px;
+      height: 20px;
+      transition: transform .3s
+    }
+
+    .btn-fire:hover .btn-arrow {
+      transform: translateX(4px)
+    }
+
+    /* Hero right - stat glass card */
+    .hero-right {
+      display: flex;
+      flex-direction: column;
+      gap: 16px
+    }
+
+    .stat-glass {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(20px);
+      border-radius: var(--rl);
+      padding: 28px;
+      position: relative;
+      overflow: hidden;
+      transition: var(--t)
+    }
+
+    .stat-glass::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--fire), transparent);
+      opacity: 0;
+      transition: opacity .3s
+    }
+
+    .stat-glass:hover::before {
+      opacity: 1
+    }
+
+    .stat-glass:hover {
+      transform: translateX(-6px);
+      border-color: rgba(232, 114, 26, .3);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, .3)
+    }
+
+    .sg-row {
+      display: flex;
+      align-items: center;
+      gap: 16px
+    }
+
+    .sg-icon {
+      width: 48px;
+      height: 48px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      background: rgba(232, 114, 26, .15);
+      border: 1px solid rgba(232, 114, 26, .2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem
+    }
+
+    .sg-label {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--steel);
+      margin-bottom: 4px
+    }
+
+    .sg-val {
+      font-family: var(--font-display);
+      font-size: 1.7rem;
+      letter-spacing: .04em;
+      color: white
+    }
+
+    .sg-val span {
+      color: var(--fire)
+    }
+
+    .sg-bar {
+      height: 3px;
+      background: rgba(255, 255, 255, .08);
+      border-radius: 99px;
+      margin-top: 14px;
+      overflow: hidden
+    }
+
+    .sg-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--fire), var(--fire2));
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 1.2s cubic-bezier(.4, 0, .2, 1)
+    }
+
+    .sg-fill.on {
+      transform: scaleX(1)
+    }
+
+    /* Hero bottom stat strip */
+    .hero-stats-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--navy2);
+      z-index: 3
+    }
+
+    .hsb-inner {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 0 40px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-top: 1px solid rgba(255, 255, 255, .07)
+    }
+
+    .hsb-item {
+      padding: 22px 0;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      border-right: 1px solid rgba(255, 255, 255, .07)
+    }
+
+    .hsb-item:last-child {
+      border-right: none
+    }
+
+    .hsb-num {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      color: var(--fire);
+      letter-spacing: .04em
+    }
+
+    .hsb-lbl {
+      font-size: 1.05rem;
+      color: var(--steel);
+      line-height: 1.4;
+      font-weight: 500
+    }
+
+    /* ============================================================
+   SECTION GENERIC
+============================================================ */
+    section {
+      position: relative;
+      z-index: 1
+    }
+
+    .sec-pad {
+      padding: 110px 0
+    }
+
+    .sec-pad-sm {
+      padding: 70px 0
+    }
+
+    .wrap {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 0 40px
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px
+    }
+
+    .eyebrow-line {
+      width: 32px;
+      height: 2px;
+      background: var(--fire)
+    }
+
+    .eyebrow-text {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--fire)
+    }
+
+    h2.section-title {
+      font-family: var(--font-display);
+      font-size: clamp(2.8rem, 5vw, 5rem);
+      line-height: .95;
+      text-transform: uppercase;
+      letter-spacing: .03em
+    }
+
+    h2.section-title .dim {
+      color: rgba(255, 255, 255, .18)
+    }
+
+    /* ============================================================
+   CHALLENGES – Dark with diagonal clip
+============================================================ */
+    #challenges {
+      background: var(--navy2);
+      clip-path: polygon(0 80px, 100% 0, 100% calc(100% - 80px), 0 100%);
+      margin: -80px 0;
+      padding: 160px 0
+    }
+
+    .ch-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 80px;
+      align-items: start
+    }
+
+    .ch-left h2 {
+      margin-bottom: 20px
+    }
+
+    .ch-left p {
+      color: rgba(255, 255, 255, .45);
+      line-height: 1.8;
+      font-size: 1.15rem;
+      font-weight: 300
+    }
+
+    .ch-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px
+    }
+
+    .ch-card {
+      background: rgba(255, 255, 255, .03);
+      border: 1px solid rgba(255, 255, 255, .06);
+      padding: 30px;
+      transition: var(--t);
+      position: relative;
+      overflow: hidden;
+      cursor: none
+    }
+
+    .ch-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(232, 114, 26, .08), transparent);
+      opacity: 0;
+      transition: opacity .3s
+    }
+
+    .ch-card:hover::before {
+      opacity: 1
+    }
+
+    .ch-card:hover {
+      border-color: rgba(232, 114, 26, .3);
+      transform: translateY(-2px)
+    }
+
+    .ch-card:hover .ch-n {
+      color: var(--fire)
+    }
+
+    .ch-n {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      letter-spacing: .2em;
+      color: rgba(255, 255, 255, .2);
+      margin-bottom: 14px;
+      transition: color .3s;
+      text-transform: uppercase
+    }
+
+    .ch-icon {
+      font-size: 1.6rem;
+      margin-bottom: 14px;
+      display: block
+    }
+
+    .ch-title {
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: white;
+      margin-bottom: 8px;
+      letter-spacing: .01em
+    }
+
+    .ch-body {
+      font-size: 1.05rem;
+      color: rgba(255, 255, 255, .4);
+      line-height: 1.6;
+      font-weight: 300
+    }
+
+    .ch-card.span2 {
+      grid-column: span 2
+    }
+
+    .ch-card.span2 .ch-inner {
+      display: flex;
+      gap: 40px;
+      align-items: center
+    }
+
+    .ch-card.span2 .ch-body {
+      max-width: 420px
+    }
+
+    /* ============================================================
+   MODULES – Light background break
+============================================================ */
+    #modules {
+      background: var(--cream);
+      clip-path: polygon(0 80px, 100% 0, 100% calc(100% - 80px), 0 100%);
+      margin: -80px 0;
+      padding: 160px 0;
+      color: var(--ink)
+    }
+
+    .mod-header {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 60px;
+      align-items: end;
+      margin-bottom: 64px
+    }
+
+    .mod-header h2 {
+      color: var(--ink)
+    }
+
+    .mod-header h2 .dim {
+      color: rgba(4, 9, 15, .15)
+    }
+
+    .mod-header .eyebrow-text {
+      color: var(--fire)
+    }
+
+    .mod-header .eyebrow-line {
+      background: var(--fire)
+    }
+
+    .mod-header p {
+      color: rgba(4, 9, 15, .5);
+      line-height: 1.8;
+      font-weight: 300;
+      font-size: 1.15rem;
+      align-self: end
+    }
+
+    .mod-scroller {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 2px
+    }
+
+    .mod-card {
+      background: white;
+      padding: 32px 28px;
+      border-top: 3px solid transparent;
+      transition: var(--t);
+      cursor: none;
+      position: relative;
+      overflow: hidden
+    }
+
+    .mod-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 0;
+      height: 100%;
+      background: var(--navy);
+      z-index: 0;
+      transition: width .45s cubic-bezier(.23, 1, .32, 1)
+    }
+
+    .mod-card>* {
+      position: relative;
+      z-index: 1
+    }
+
+    .mod-card:hover::after {
+      width: 100%
+    }
+
+    .mod-card:hover {
+      border-top-color: var(--fire)
+    }
+
+    .mod-card:hover .mc-num,
+    .mod-card:hover .mc-title,
+    .mod-card:hover .mc-body {
+      color: rgba(255, 255, 255, .8)
+    }
+
+    .mod-card:hover .mc-title {
+      color: white
+    }
+
+    .mod-card:hover .mc-ico-wrap {
+      background: rgba(232, 114, 26, .2);
+      border-color: rgba(232, 114, 26, .4)
+    }
+
+    .mc-num {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      letter-spacing: .18em;
+      color: rgba(4, 9, 15, .3);
+      margin-bottom: 20px;
+      transition: color .3s;
+      text-transform: uppercase
+    }
+
+    .mc-ico-wrap {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      background: rgba(4, 9, 15, .06);
+      border: 1px solid rgba(4, 9, 15, .08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      margin-bottom: 20px;
+      transition: background .3s, border-color .3s
+    }
+
+    .mc-title {
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: var(--ink);
+      margin-bottom: 10px;
+      transition: color .3s
+    }
+
+    .mc-body {
+      font-size: 1.05rem;
+      color: rgba(4, 9, 15, .5);
+      line-height: 1.65;
+      font-weight: 300;
+      transition: color .3s
+    }
+
+    /* ============================================================
+   FEATURES – Back to dark, diagonal text + animated grid
+============================================================ */
+    #features {
+      background: var(--ink);
+      padding: 160px 0;
+      overflow: hidden
+    }
+
+    .feat-bg-text {
+      position: absolute;
+      font-family: var(--font-display);
+      font-size: 22vw;
+      color: rgba(255, 255, 255, .018);
+      white-space: nowrap;
+      top: 50%;
+      transform: translateY(-50%);
+      letter-spacing: .1em;
+      pointer-events: none;
+      user-select: none;
+      animation: bgTextSlide 30s linear infinite
+    }
+
+    @keyframes bgTextSlide {
+      from {
+        transform: translateY(-50%) translateX(0)
+      }
+
+      to {
+        transform: translateY(-50%) translateX(-50%)
+      }
+    }
+
+    .feat-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 80px;
+      align-items: center;
+      position: relative;
+      z-index: 1
+    }
+
+    .feat-left .section-title {
+      margin-bottom: 24px
+    }
+
+    .feat-left p {
+      color: rgba(255, 255, 255, .45);
+      line-height: 1.8;
+      font-weight: 300;
+      font-size: 1.15rem;
+      margin-bottom: 40px
+    }
+
+    .feat-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 40px
+    }
+
+    .chip {
+      padding: 7px 16px;
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 99px;
+      font-size: 1.05rem;
+      color: rgba(255, 255, 255, .55);
+      transition: var(--t);
+      cursor: none;
+      font-weight: 500
+    }
+
+    .chip:hover,
+    .chip.active {
+      background: var(--fire);
+      border-color: var(--fire);
+      color: white
+    }
+
+    .feat-right {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px
+    }
+
+    .feat-block {
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid rgba(255, 255, 255, .06);
+      padding: 30px;
+      position: relative;
+      transition: var(--t);
+      cursor: none
+    }
+
+    .feat-block:hover {
+      background: rgba(27, 79, 138, .2);
+      border-color: rgba(46, 111, 190, .4)
+    }
+
+    .fb-label {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      letter-spacing: .08em;
+      color: var(--fire2);
+      margin-bottom: 18px;
+      text-transform: uppercase
+    }
+
+    .fb-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 1.05rem;
+      color: rgba(255, 255, 255, .5);
+      line-height: 1.55;
+      margin-bottom: 10px;
+      font-weight: 300
+    }
+
+    .fb-item:last-child {
+      margin-bottom: 0
+    }
+
+    .fb-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--fire);
+      flex-shrink: 0;
+      margin-top: 7px
+    }
+
+    /* ============================================================
+   PROCESS – Dramatic horizontal step flow
+============================================================ */
+    #process {
+      background: var(--navy2);
+      padding: 120px 0;
+      overflow: hidden
+    }
+
+    .proc-header {
+      text-align: center;
+      margin-bottom: 80px
+    }
+
+    .proc-header .eyebrow {
+      justify-content: center
+    }
+
+    .proc-header .section-title {
+      margin-bottom: 0
+    }
+
+    .proc-track {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      position: relative
+    }
+
+    .proc-track::before {
+      content: '';
+      position: absolute;
+      top: 52px;
+      left: calc(100%/14);
+      right: calc(100%/14);
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(232, 114, 26, .4), transparent)
+    }
+
+    .proc-node {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 0 8px;
+      position: relative
+    }
+
+    .pn-ring {
+      width: 104px;
+      height: 104px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, .1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      position: relative;
+      background: var(--navy);
+      transition: var(--t);
+      cursor: none
+    }
+
+    .pn-ring::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: 50%;
+      background: conic-gradient(var(--fire) var(--deg, 0deg), transparent 0deg);
+      opacity: 0;
+      transition: opacity .3s;
+      z-index: -1
+    }
+
+    .proc-node:hover .pn-ring {
+      border-color: var(--fire);
+      background: rgba(232, 114, 26, .1);
+      box-shadow: 0 0 30px rgba(232, 114, 26, .2)
+    }
+
+    .proc-node:hover .pn-ring::before {
+      opacity: 1
+    }
+
+    .pn-ico {
+      font-size: 1.8rem
+    }
+
+    .pn-num {
+      position: absolute;
+      top: 6px;
+      right: 10px;
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      color: var(--steel);
+      letter-spacing: .1em
+    }
+
+    .pn-title {
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: white;
+      margin-bottom: 5px;
+      letter-spacing: .01em
+    }
+
+    .pn-sub {
+      font-size: 1rem;
+      color: rgba(255, 255, 255, .35);
+      line-height: 1.45;
+      font-weight: 300
+    }
+
+    /* ============================================================
+   SECURITY — Split layout with live glow
+============================================================ */
+    #security {
+      background: var(--ink);
+      padding: 130px 0;
+      overflow: hidden
+    }
+
+    .sec-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 100px;
+      align-items: center
+    }
+
+    .sec-left .section-title {
+      margin-bottom: 24px
+    }
+
+    .sec-left p {
+      color: rgba(255, 255, 255, .45);
+      line-height: 1.8;
+      font-weight: 300;
+      font-size: 1.15rem;
+      margin-bottom: 48px
+    }
+
+    .sec-feat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0
+    }
+
+    .sfl-item {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 20px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, .06);
+      transition: var(--t);
+      cursor: none
+    }
+
+    .sfl-item:first-child {
+      border-top: 1px solid rgba(255, 255, 255, .06)
+    }
+
+    .sfl-item:hover {
+      padding-left: 12px
+    }
+
+    .sfl-item:hover .sfl-icon-wrap {
+      background: rgba(232, 114, 26, .2);
+      border-color: rgba(232, 114, 26, .4)
+    }
+
+    .sfl-icon-wrap {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, .05);
+      border: 1px solid rgba(255, 255, 255, .08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+      transition: var(--t)
+    }
+
+    .sfl-title {
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: white;
+      margin-bottom: 3px
+    }
+
+    .sfl-body {
+      font-size: 1.05rem;
+      color: rgba(255, 255, 255, .38);
+      font-weight: 300
+    }
+
+    .sec-right {
+      position: relative
+    }
+
+    .sec-glow-orb {
+      position: absolute;
+      width: 400px;
+      height: 400px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(27, 79, 138, .5) 0%, transparent 70%);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      animation: orbPulse 4s ease-in-out infinite
+    }
+
+    @keyframes orbPulse {
+
+      0%,
+      100% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: .7
+      }
+
+      50% {
+        transform: translate(-50%, -50%) scale(1.1);
+        opacity: 1
+      }
+    }
+
+    .compliance-frame {
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: var(--rl);
+      padding: 36px;
+      position: relative;
+      backdrop-filter: blur(20px)
+    }
+
+    .cf-title {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--fire);
+      margin-bottom: 28px
+    }
+
+    .cf-metric {
+      margin-bottom: 20px
+    }
+
+    .cf-metric:last-child {
+      margin-bottom: 0
+    }
+
+    .cf-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px
+    }
+
+    .cf-name {
+      font-size: 1.1rem;
+      font-weight: 500;
+      color: rgba(255, 255, 255, .75)
+    }
+
+    .cf-pct {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      color: var(--fire);
+      font-weight: 700
+    }
+
+    .cf-track {
+      height: 5px;
+      background: rgba(255, 255, 255, .07);
+      border-radius: 99px;
+      overflow: hidden
+    }
+
+    .cf-bar {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--blue2), var(--fire));
+      width: 0;
+      transition: width 1.4s cubic-bezier(.4, 0, .2, 1)
+    }
+
+    .cf-bar.on {
+      width: var(--w)
+    }
+
+    .sec-pills {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 20px
+    }
+
+    .sec-pill {
+      padding: 16px;
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid rgba(255, 255, 255, .07);
+      border-radius: 10px;
+      text-align: center;
+      transition: var(--t);
+      cursor: none
+    }
+
+    .sec-pill:hover {
+      background: rgba(232, 114, 26, .1);
+      border-color: rgba(232, 114, 26, .3)
+    }
+
+    .sp-val {
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      color: white;
+      letter-spacing: .04em
+    }
+
+    .sp-lbl {
+      font-size: 1.05rem;
+      color: var(--steel);
+      margin-top: 3px;
+      font-family: var(--font-mono);
+      letter-spacing: .08em;
+      text-transform: uppercase
+    }
+
+    /* ============================================================
+   COMPARISON — Bold table
+============================================================ */
+    #compare {
+      background: var(--navy2);
+      padding: 120px 0
+    }
+
+    .comp-header {
+      text-align: center;
+      margin-bottom: 64px
+    }
+
+    .comp-table {
+      border-radius: var(--rl);
+      overflow: hidden;
+      box-shadow: 0 40px 100px rgba(0, 0, 0, .4)
+    }
+
+    .ct-head {
+      display: grid;
+      grid-template-columns: 2fr 1.3fr 1.3fr
+    }
+
+    .ct-h-cap {
+      padding: 20px 28px;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px
+    }
+
+    .ct-h-cap:nth-child(1) {
+      background: rgba(255, 255, 255, .05);
+      color: rgba(255, 255, 255, .35)
+    }
+
+    .ct-h-cap:nth-child(2) {
+      background: var(--fire);
+      color: white;
+      font-size: 1.05rem
+    }
+
+    .ct-h-cap:nth-child(3) {
+      background: rgba(255, 255, 255, .04);
+      color: rgba(255, 255, 255, .3)
+    }
+
+    .ct-row {
+      display: grid;
+      grid-template-columns: 2fr 1.3fr 1.3fr;
+      border-top: 1px solid rgba(255, 255, 255, .06)
+    }
+
+    .ct-row:hover {
+      background: rgba(255, 255, 255, .02)
+    }
+
+    .ct-cell {
+      padding: 16px 28px;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px
+    }
+
+    .ct-cell:nth-child(1) {
+      color: rgba(255, 255, 255, .5);
+      font-weight: 500
+    }
+
+    .ct-cell:nth-child(2) {
+      background: rgba(232, 114, 26, .04)
+    }
+
+    .yes {
+      color: #4ADE80;
+      font-weight: 600
+    }
+
+    .no {
+      color: #F87171;
+      font-weight: 500
+    }
+
+    .warn {
+      color: #FBBF24;
+      font-weight: 500
+    }
+
+    /* ============================================================
+   PRICING
+============================================================ */
+    #pricing {
+      background: var(--ink);
+      padding: 130px 0;
+      overflow: hidden
+    }
+
+    .pricing-header {
+      text-align: center;
+      max-width: 600px;
+      margin: 0 auto 72px
+    }
+
+    .pricing-header .section-title {
+      margin-bottom: 16px
+    }
+
+    .pricing-header p {
+      color: rgba(255, 255, 255, .45);
+      font-weight: 300;
+      font-size: 1.15rem;
+      line-height: 1.7
+    }
+
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      border-radius: var(--rl);
+      overflow: hidden
+    }
+
+    .pc {
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid rgba(255, 255, 255, .07);
+      padding: 40px 36px;
+      transition: var(--t);
+      cursor: none;
+      position: relative;
+      overflow: hidden
+    }
+
+    .pc::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--fire), transparent);
+      opacity: 0;
+      transition: opacity .3s
+    }
+
+    .pc:hover::before,
+    .pc.best::before {
+      opacity: 1
+    }
+
+    .pc.best {
+      background: rgba(232, 114, 26, .08);
+      border-color: rgba(232, 114, 26, .3)
+    }
+
+    .pc-tag {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+      background: rgba(255, 255, 255, .08);
+      color: rgba(255, 255, 255, .5)
+    }
+
+    .pc.best .pc-tag {
+      background: rgba(232, 114, 26, .2);
+      color: var(--fire)
+    }
+
+    .pc-title {
+      font-family: var(--font-display);
+      font-size: 1.9rem;
+      letter-spacing: .05em;
+      color: white;
+      margin-bottom: 10px
+    }
+
+    .pc-sub {
+      font-size: 1.1rem;
+      color: rgba(255, 255, 255, .4);
+      line-height: 1.6;
+      font-weight: 300;
+      margin-bottom: 28px;
+      padding-bottom: 28px;
+      border-bottom: 1px solid rgba(255, 255, 255, .07)
+    }
+
+    .pc-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 1.1rem;
+      color: rgba(255, 255, 255, .65);
+      line-height: 1.5;
+      margin-bottom: 12px;
+      font-weight: 300
+    }
+
+    .pc-item::before {
+      content: '✓';
+      color: var(--fire);
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px
+    }
+
+    /* ============================================================
+   INTEGRATIONS
+============================================================ */
+    #integrations {
+      background: var(--navy2);
+      padding: 90px 0
+    }
+
+    .int-inner {
+      display: flex;
+      align-items: center;
+      gap: 80px
+    }
+
+    .int-text {
+      flex: 1
+    }
+
+    .int-text .section-title {
+      margin-bottom: 16px
+    }
+
+    .int-text p {
+      color: rgba(255, 255, 255, .45);
+      font-weight: 300;
+      font-size: 1.15rem;
+      line-height: 1.75
+    }
+
+    .int-logos {
+      flex: 1.2;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px
+    }
+
+    .int-logo {
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid rgba(255, 255, 255, .07);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      transition: var(--t);
+      cursor: none;
+      border-radius: 8px
+    }
+
+    .int-logo:hover {
+      background: rgba(255, 255, 255, .09);
+      border-color: rgba(255, 255, 255, .2);
+      transform: translateY(-4px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .3)
+    }
+
+    .int-logo-icon {
+      font-size: 1.8rem
+    }
+
+    .int-logo-name {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      letter-spacing: .12em;
+      color: rgba(255, 255, 255, .5);
+      text-transform: uppercase
+    }
+
+    .deploy-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 2px;
+      margin-top: 40px
+    }
+
+    .dep-item {
+      background: rgba(255, 255, 255, .03);
+      border: 1px solid rgba(255, 255, 255, .06);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: var(--t);
+      cursor: none;
+      border-radius: 6px
+    }
+
+    .dep-item:hover {
+      background: rgba(232, 114, 26, .1);
+      border-color: rgba(232, 114, 26, .3)
+    }
+
+    .dep-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--fire);
+      flex-shrink: 0
+    }
+
+    .dep-label {
+      font-size: 1.05rem;
+      color: rgba(255, 255, 255, .6);
+      font-weight: 500
+    }
+
+    /* ============================================================
+   CTA
+============================================================ */
+    #cta {
+      background: var(--ink);
+      padding: 80px 0 120px
+    }
+
+    .cta-box {
+      background: linear-gradient(135deg, var(--navy2) 0%, var(--navy) 50%, rgba(232, 114, 26, .15) 100%);
+      border: 1px solid rgba(232, 114, 26, .25);
+      border-radius: var(--rl);
+      padding: 90px;
+      text-align: center;
+      position: relative;
+      overflow: hidden
+    }
+
+    .cta-box::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z' fill='rgba(255,255,255,0.02)' fill-rule='nonzero'/%3E%3C/g%3E%3C/svg%3E");
+      opacity: .5
+    }
+
+    .cta-box-inner {
+      position: relative;
+      z-index: 1
+    }
+
+    .cta-box h2 {
+      font-family: var(--font-display);
+      font-size: clamp(3rem, 5.5vw, 5.5rem);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      line-height: .9;
+      margin-bottom: 24px
+    }
+
+    .cta-box h2 em {
+      color: var(--fire);
+      font-style: normal
+    }
+
+    .cta-box p {
+      color: rgba(255, 255, 255, .5);
+      font-size: 1.15rem;
+      line-height: 1.7;
+      max-width: 520px;
+      margin: 0 auto 44px;
+      font-weight: 300
+    }
+
+    .cta-contacts {
+      display: flex;
+      justify-content: center;
+      gap: 48px;
+      margin-top: 56px;
+      flex-wrap: wrap
+    }
+
+    .ctc-item {
+      display: flex;
+      align-items: center;
+      gap: 14px
+    }
+
+    .ctc-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, .07);
+      border: 1px solid rgba(255, 255, 255, .1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .95rem
+    }
+
+    .ctc-lbl {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, .35);
+      margin-bottom: 3px
+    }
+
+    .ctc-val {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: rgba(255, 255, 255, .85)
+    }
+
+    /* ============================================================
+   FOOTER
+============================================================ */
+    footer {
+      background: var(--navy2);
+      border-top: 1px solid rgba(255, 255, 255, .06);
+      padding: 36px 0
+    }
+
+    .foot-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px
+    }
+
+    .foot-links {
+      display: flex;
+      gap: 28px;
+      flex-wrap: wrap
+    }
+
+    .foot-links a {
+      font-size: 1.05rem;
+      color: rgba(255, 255, 255, .3);
+      transition: color .2s;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      font-weight: 500
+    }
+
+    .foot-links a:hover {
+      color: rgba(255, 255, 255, .7)
+    }
+
+    .foot-copy {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      color: rgba(255, 255, 255, .2);
+      letter-spacing: .1em;
+      text-transform: uppercase
+    }
+
+    /* ============================================================
+   SCROLLREVEAL
+============================================================ */
+    .sr {
+      opacity: 0;
+      transform: translateY(40px);
+      transition: opacity .7s cubic-bezier(.23, 1, .32, 1), transform .7s cubic-bezier(.23, 1, .32, 1)
+    }
+
+    .sr.in {
+      opacity: 1;
+      transform: none
+    }
+
+    .sr-l {
+      opacity: 0;
+      transform: translateX(-50px);
+      transition: opacity .7s .05s cubic-bezier(.23, 1, .32, 1), transform .7s .05s cubic-bezier(.23, 1, .32, 1)
+    }
+
+    .sr-l.in {
+      opacity: 1;
+      transform: none
+    }
+
+    .sr-r {
+      opacity: 0;
+      transform: translateX(50px);
+      transition: opacity .7s .05s cubic-bezier(.23, 1, .32, 1), transform .7s .05s cubic-bezier(.23, 1, .32, 1)
+    }
+
+    .sr-r.in {
+      opacity: 1;
+      transform: none
+    }
+
+    .d1 {
+      transition-delay: .06s !important
+    }
+
+    .d2 {
+      transition-delay: .12s !important
+    }
+
+    .d3 {
+      transition-delay: .18s !important
+    }
+
+    .d4 {
+      transition-delay: .24s !important
+    }
+
+    .d5 {
+      transition-delay: .3s !important
+    }
+
+    .d6 {
+      transition-delay: .36s !important
+    }
+
+    .d7 {
+      transition-delay: .42s !important
+    }
+
+    .d8 {
+      transition-delay: .48s !important
+    }
+
+    /* ============================================================
+   RESPONSIVE
+============================================================ */
+    @media(max-width:1100px) {
+      .hero-inner {
+        grid-template-columns: 1fr;
+        gap: 60px;
+        padding-top: 140px
+      }
+
+      .hero-right {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px
+      }
+
+      .ch-grid,
+      .feat-layout,
+      .sec-split {
+        grid-template-columns: 1fr
+      }
+
+      .mod-scroller {
+        grid-template-columns: repeat(2, 1fr)
+      }
+
+      .feat-right {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .proc-track {
+        grid-template-columns: repeat(4, 1fr);
+        row-gap: 40px
+      }
+
+      .proc-track::before {
+        display: none
+      }
+
+      .int-inner {
+        flex-direction: column;
+        gap: 48px
+      }
+
+      .pricing-grid {
+        grid-template-columns: 1fr
+      }
+
+      .pc.best {
+        order: -1
+      }
+
+      .ct-head,
+      .ct-row {
+        grid-template-columns: 2fr 1.3fr 1.3fr
+      }
+    }
+
+    @media(max-width:768px) {
+
+      .nav-links,
+      .nav-btn {
+        display: none
+      }
+
+      .mob-toggle {
+        display: flex
+      }
+
+      .wrap {
+        padding: 0 20px
+      }
+
+      .sec-pad {
+        padding: 80px 0
+      }
+
+      .hero-inner {
+        padding: 130px 20px 100px
+      }
+
+      .hero-right {
+        grid-template-columns: 1fr
+      }
+
+      h1.mega {
+        font-size: clamp(3rem, 12vw, 5rem)
+      }
+
+      .ch-grid {
+        grid-template-columns: 1fr
+      }
+
+      .ch-cards {
+        grid-template-columns: 1fr
+      }
+
+      .ch-card.span2 {
+        grid-column: span 1
+      }
+
+      .ch-card.span2 .ch-inner {
+        flex-direction: column;
+        gap: 20px
+      }
+
+      .mod-scroller {
+        grid-template-columns: 1fr
+      }
+
+      .feat-right {
+        grid-template-columns: 1fr
+      }
+
+      .proc-track {
+        grid-template-columns: repeat(2, 1fr)
+      }
+
+      .hsb-inner {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .int-logos {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .deploy-strip {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .cta-box {
+        padding: 48px 24px
+      }
+
+      .cta-contacts {
+        gap: 24px
+      }
+
+      .foot-inner {
+        flex-direction: column;
+        text-align: center
+      }
+
+      .foot-links {
+        justify-content: center
+      }
+
+      .compare-table {
+        overflow-x: auto
+      }
+
+      .ct-head,
+      .ct-row {
+        min-width: 560px
+      }
+
+      .sec-split {
+        grid-template-columns: 1fr
+      }
+
+      .mod-header {
+        grid-template-columns: 1fr
+      }
+
+      .pricing-grid {
+        grid-template-columns: 1fr
+      }
+
+      .feat-layout {
+        grid-template-columns: 1fr
+      }
+    }
+
+    @media(max-width:480px) {
+      .hsb-inner {
+        grid-template-columns: 1fr 1fr;
+        padding: 0 20px
+      }
+
+      .hero-actions {
+        flex-direction: column
+      }
+
+      .btn-fire,
+      .btn-ghost {
+        width: 100%;
+        justify-content: center
+      }
+
+      .pricing-grid {
+        gap: 16px
+      }
+    }
+
+    /* mobile menu overlay */
+    .mob-nav {
+      position: fixed;
+      inset: 0;
+      background: var(--navy2);
+      z-index: 99;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 28px;
+      transform: translateY(-100%);
+      transition: transform .45s cubic-bezier(.23, 1, .32, 1)
+    }
+
+    .mob-nav.show {
+      transform: none
+    }
+
+    .mob-nav a {
+      font-family: var(--font-display);
+      font-size: 2.2rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, .7);
+      transition: color .2s
+    }
+
+    .mob-nav a:hover {
+      color: var(--fire)
+    }
+
+    .mob-nav .mob-cta-btns {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      width: 240px
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- CURSOR -->
+  <div id="cursor">
+    <div id="cursor-dot"></div>
+    <div id="cursor-ring"></div>
+  </div>
+
+  <!-- NAV -->
+  <nav id="mainNav">
+    <div class="nav-c">
+      <a href="#" class="logo" aria-label="DMSNEXT">
+        <div class="logo-hex" aria-hidden="true">D</div>
+        <div class="logo-name">DMS<span>NEXT</span></div>
+      </a>
+      <div class="nav-links">
+        <a href="#modules">Modules</a>
+        <a href="#features">Features</a>
+        <a href="#process">Process</a>
+        <a href="#security">Security</a>
+        <a href="#compare">Compare</a>
+        <a href="#pricing">Pricing</a>
+      </div>
+      <a href="#cta" class="nav-btn">Get Demo</a>
+      <button class="mob-toggle" id="mobBtn" aria-label="Menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MOBILE NAV -->
+  <div class="mob-nav" id="mobNav">
+    <a href="#modules" onclick="closeMob()">Modules</a>
+    <a href="#features" onclick="closeMob()">Features</a>
+    <a href="#process" onclick="closeMob()">Process</a>
+    <a href="#security" onclick="closeMob()">Security</a>
+    <a href="#compare" onclick="closeMob()">Compare</a>
+    <a href="#pricing" onclick="closeMob()">Pricing</a>
+    <div class="mob-cta-btns">
+      <a href="#cta" onclick="closeMob()" class="btn-fire" style="justify-content:center">Get Demo</a>
+      <a href="https://edmsnext.com/" target="_blank" rel="noopener" class="btn-ghost"
+        style="justify-content:center">Website ↗</a>
+    </div>
+  </div>
+
+  <!-- ======================== HERO ======================== -->
+  <section id="hero">
+    <canvas id="hero-canvas" aria-hidden="true"></canvas>
+    <div class="hero-geo-1" aria-hidden="true"></div>
+    <div class="hero-geo-2" aria-hidden="true"></div>
+
+    <div class="hero-inner">
+      <!-- Left -->
+      <div>
+        <div class="hero-tag sr"><span class="tag-pulse" aria-hidden="true"></span>Cloud-Ready Document Intelligence
+        </div>
+        <h1 class="mega" aria-label="Transform Document Chaos">
+          <span class="line l1"><span class="word">Transform</span></span>
+          <span class="line l2"><span class="word fire">Document</span></span>
+          <span class="line l3"><span class="word solid">Chaos</span></span>
+        </h1>
+        <p class="hero-sub sr" style="transition-delay:.5s">
+          DMSNEXT is the <strong>intelligent lifecycle platform</strong> that eliminates version chaos, automates
+          approvals, and gives compliance teams complete governance — without slowing anyone down.
+        </p>
+        <div class="hero-actions sr" style="transition-delay:.65s">
+          <a href="#cta" class="btn-fire">Request a Demo <svg class="btn-arrow" viewBox="0 0 20 20" fill="none">
+              <path d="M4 10h12M10 4l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg></a>
+          <a href="#features" class="btn-ghost">Explore Features</a>
+        </div>
+      </div>
+
+      <!-- Right stats -->
+      <div class="hero-right sr" style="transition-delay:.3s">
+        <div class="stat-glass" tabindex="0">
+          <div class="sg-row">
+            <div class="sg-icon" aria-hidden="true">⚡</div>
+            <div>
+              <div class="sg-label">Approval Speed</div>
+              <div class="sg-val"><span id="c1">3</span>× Faster</div>
+            </div>
+          </div>
+          <div class="sg-bar">
+            <div class="sg-fill" style="--w:80%" data-fill="80%"></div>
+          </div>
+        </div>
+        <div class="stat-glass" tabindex="0">
+          <div class="sg-row">
+            <div class="sg-icon" aria-hidden="true">🔒</div>
+            <div>
+              <div class="sg-label">Audit Coverage</div>
+              <div class="sg-val"><span id="c2">100</span>% Complete</div>
+            </div>
+          </div>
+          <div class="sg-bar">
+            <div class="sg-fill" style="--w:100%" data-fill="100%"></div>
+          </div>
+        </div>
+        <div class="stat-glass" tabindex="0">
+          <div class="sg-row">
+            <div class="sg-icon" aria-hidden="true">☁️</div>
+            <div>
+              <div class="sg-label">Deployment Modes</div>
+              <div class="sg-val"><span id="c3">4</span> Options</div>
+            </div>
+          </div>
+          <div class="sg-bar">
+            <div class="sg-fill" style="--w:60%" data-fill="60%"></div>
+          </div>
+        </div>
+        <div class="stat-glass" tabindex="0">
+          <div class="sg-row">
+            <div class="sg-icon" aria-hidden="true">🏗️</div>
+            <div>
+              <div class="sg-label">Core Modules</div>
+              <div class="sg-val"><span id="c4">8</span> Built-in</div>
+            </div>
+          </div>
+          <div class="sg-bar">
+            <div class="sg-fill" style="--w:90%" data-fill="90%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- bottom stat bar -->
+    <div class="hero-stats-bar" aria-label="Key statistics">
+      <div class="hsb-inner">
+        <div class="hsb-item">
+          <div class="hsb-num">SME</div>
+          <div class="hsb-lbl">to Enterprise<br />Scalability</div>
+        </div>
+        <div class="hsb-item">
+          <div class="hsb-num">99.9%</div>
+          <div class="hsb-lbl">Uptime<br />SLA Target</div>
+        </div>
+        <div class="hsb-item">
+          <div class="hsb-num">ISO</div>
+          <div class="hsb-lbl">Regulatory-Ready<br />Architecture</div>
+        </div>
+        <div class="hsb-item">
+          <div class="hsb-num">L1–L3</div>
+          <div class="hsb-lbl">Tiered Post<br />Go-Live Support</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== CHALLENGES ======================== -->
+  <section id="challenges">
+    <div class="wrap">
+      <div class="ch-grid">
+        <div class="ch-left sr-l">
+          <div class="eyebrow">
+            <div class="eyebrow-line"></div><span class="eyebrow-text">The Problem</span>
+          </div>
+          <h2 class="section-title">Five Pains.<br /><span class="dim">One Solution.</span></h2>
+          <p style="margin-top:20px">Most organizations are running document management on a patchwork of email threads,
+            shared drives, and spreadsheets. The cost is invisible until it isn't.</p>
+          <div style="margin-top:40px"><a href="#modules" class="btn-fire">See How We Solve It <svg class="btn-arrow"
+                width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path d="M4 10h12M10 4l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round" />
+              </svg></a></div>
+        </div>
+        <div class="ch-cards sr-r">
+          <div class="ch-card d1" tabindex="0">
+            <div class="ch-n">01 / Challenge</div>
+            <span class="ch-icon" aria-hidden="true">🌪️</span>
+            <div class="ch-title">Version Chaos</div>
+            <div class="ch-body">Uncontrolled versions scattered across storage systems create invisible risk every
+              single day.</div>
+          </div>
+          <div class="ch-card d2" tabindex="0">
+            <div class="ch-n">02 / Challenge</div>
+            <span class="ch-icon" aria-hidden="true">⏳</span>
+            <div class="ch-title">Approval Delays</div>
+            <div class="ch-body">Manual routing means days lost on approvals that should take minutes.</div>
+          </div>
+          <div class="ch-card d3" tabindex="0">
+            <div class="ch-n">03 / Challenge</div>
+            <span class="ch-icon" aria-hidden="true">⚠️</span>
+            <div class="ch-title">Compliance Gaps</div>
+            <div class="ch-body">No audit trail means audit failures — and in regulated industries, that's existential.
+            </div>
+          </div>
+          <div class="ch-card d4" tabindex="0">
+            <div class="ch-n">04 / Challenge</div>
+            <span class="ch-icon" aria-hidden="true">👁️</span>
+            <div class="ch-title">Zero Visibility</div>
+            <div class="ch-body">Nobody knows where a document stands, who owns it, or when it was last touched.</div>
+          </div>
+          <div class="ch-card span2 d5" tabindex="0">
+            <div class="ch-inner">
+              <div>
+                <div class="ch-n">05 / Challenge</div>
+                <span class="ch-icon" aria-hidden="true">🔓</span>
+                <div class="ch-title">Security Exposure</div>
+              </div>
+              <div class="ch-body">Shared drives with no access control create breach risk. One mis-share can cost
+                millions in fines and reputation damage across healthcare, legal, and financial sectors.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== MODULES ======================== -->
+  <section id="modules">
+    <div class="wrap">
+      <div class="mod-header">
+        <div class="sr-l">
+          <div class="eyebrow">
+            <div class="eyebrow-line"></div><span class="eyebrow-text">Platform Modules</span>
+          </div>
+          <h2 class="section-title">Eight Pillars.<br /><span class="dim">One Platform.</span></h2>
+        </div>
+        <p class="sr-r" style="color:rgba(4,9,15,.5);line-height:1.8;font-weight:300;align-self:end">Every module is
+          production-ready, purpose-built, and fully integrated — no third-party patchwork, no hidden complexity, no
+          surprise add-on fees.</p>
+      </div>
+      <div class="mod-scroller sr">
+        <div class="mod-card d1" tabindex="0">
+          <div class="mc-num">Module 01</div>
+          <div class="mc-ico-wrap" aria-hidden="true">🗄️</div>
+          <div class="mc-title">Document Repository</div>
+          <div class="mc-body">Centralized secure storage with advanced search, OCR indexing, and auto-numbering for
+            full discoverability.</div>
+        </div>
+        <div class="mod-card d2" tabindex="0">
+          <div class="mc-num">Module 02</div>
+          <div class="mc-ico-wrap" aria-hidden="true">🏷️</div>
+          <div class="mc-title">Document Classification</div>
+          <div class="mc-body">Intelligent metadata tagging and configurable classification schemes that bring order to
+            complex libraries.</div>
+        </div>
+        <div class="mod-card d3" tabindex="0">
+          <div class="mc-num">Module 03</div>
+          <div class="mc-ico-wrap" aria-hidden="true">⚙️</div>
+          <div class="mc-title">Workflow Automation</div>
+          <div class="mc-body">Design serial, parallel, and hybrid workflows with zero code — configure once, deploy
+            everywhere.</div>
+        </div>
+        <div class="mod-card d4" tabindex="0">
+          <div class="mc-num">Module 04</div>
+          <div class="mc-ico-wrap" aria-hidden="true">✅</div>
+          <div class="mc-title">Approval Automation</div>
+          <div class="mc-body">Automated routing with smart notifications, SLA tracking, and escalation enforcement
+            built in.</div>
+        </div>
+        <div class="mod-card d5" tabindex="0">
+          <div class="mc-num">Module 05</div>
+          <div class="mc-ico-wrap" aria-hidden="true">🔁</div>
+          <div class="mc-title">Version Control</div>
+          <div class="mc-body">Full revision history with one-click rollback — never lose a draft or overwrite critical
+            work again.</div>
+        </div>
+        <div class="mod-card d6" tabindex="0">
+          <div class="mc-num">Module 06</div>
+          <div class="mc-ico-wrap" aria-hidden="true">📋</div>
+          <div class="mc-title">Audit Management</div>
+          <div class="mc-body">Immutable logs recording every action with timestamps — who, what, when, why — total
+            traceability.</div>
+        </div>
+        <div class="mod-card d7" tabindex="0">
+          <div class="mc-num">Module 07</div>
+          <div class="mc-ico-wrap" aria-hidden="true">🔐</div>
+          <div class="mc-title">RBAC & Security</div>
+          <div class="mc-body">Granular role-based permissions, MFA, end-to-end encryption, and instant revocation
+            controls.</div>
+        </div>
+        <div class="mod-card d8" tabindex="0">
+          <div class="mc-num">Module 08</div>
+          <div class="mc-ico-wrap" aria-hidden="true">📊</div>
+          <div class="mc-title">Reports & Analytics</div>
+          <div class="mc-body">Real-time compliance dashboards, productivity metrics, and custom executive reporting.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== FEATURES ======================== -->
+  <section id="features">
+    <div class="feat-bg-text" aria-hidden="true">
+      DMSNEXT&nbsp;&nbsp;INTELLIGENT&nbsp;&nbsp;DOCUMENT&nbsp;&nbsp;LIFECYCLE&nbsp;&nbsp;MANAGEMENT&nbsp;&nbsp;DMSNEXT&nbsp;&nbsp;INTELLIGENT&nbsp;&nbsp;DOCUMENT&nbsp;&nbsp;LIFECYCLE&nbsp;&nbsp;
+    </div>
+    <div class="wrap">
+      <div class="feat-layout">
+        <div class="feat-left sr-l">
+          <div class="eyebrow">
+            <div class="eyebrow-line"></div><span class="eyebrow-text">Core Capabilities</span>
+          </div>
+          <h2 class="section-title">Everything<br />You Need.<br /><span class="dim">Nothing You Don't.</span></h2>
+          <p>Four capability clusters covering the complete document lifecycle — from upload to archival, fully
+            automated, always governed.</p>
+          <div class="feat-chips" role="list">
+            <span class="chip active" role="listitem">Document Mgmt</span>
+            <span class="chip" role="listitem">Workflows</span>
+            <span class="chip" role="listitem">Governance</span>
+            <span class="chip" role="listitem">Integrations</span>
+            <span class="chip" role="listitem">Analytics</span>
+            <span class="chip" role="listitem">Security</span>
+          </div>
+          <a href="#cta" class="btn-fire">Request Full Demo <svg class="btn-arrow" width="20" height="20"
+              viewBox="0 0 20 20" fill="none">
+              <path d="M4 10h12M10 4l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg></a>
+        </div>
+        <div class="feat-right sr-r">
+          <div class="feat-block d1" tabindex="0">
+            <div class="fb-label">Document Mgmt</div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Metadata tagging with custom field
+              schemas</div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Full-text search with OCR content
+              indexing</div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Auto-generated document numbering</div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Drag-and-drop multi-file upload</div>
+          </div>
+          <div class="feat-block d2" tabindex="0">
+            <div class="fb-label">Workflow Automation</div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Serial, Parallel &amp; Hybrid approval
+              flows</div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Smart notifications and escalation rules
+            </div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Conditional routing with rule engine
+            </div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>SLA tracking with deadline alerts</div>
+          </div>
+          <div class="feat-block d3" tabindex="0">
+            <div class="fb-label">Governance & Control</div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Complete version history &amp; rollback
+            </div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Immutable tamper-proof audit logs</div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Configurable auto-archival policies
+            </div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Regulatory-ready compliance reports
+            </div>
+          </div>
+          <div class="feat-block d4" tabindex="0">
+            <div class="fb-label">Integration Layer</div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Google SSO one-click authentication
+            </div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Native Jira &amp; Confluence connectors
+            </div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>REST API for any custom integration
+            </div>
+            <div class="fb-item"><span class="fb-dot" aria-hidden="true"></span>Third-party ERP &amp; HRMS connectivity
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== PROCESS ======================== -->
+  <section id="process">
+    <div class="wrap">
+      <div class="proc-header sr">
+        <div class="eyebrow">
+          <div class="eyebrow-line"></div><span class="eyebrow-text">Document Lifecycle</span>
+        </div>
+        <h2 class="section-title">Seven Steps.<br /><span class="dim">Total Control.</span></h2>
+      </div>
+      <div class="proc-track sr" role="list">
+        <div class="proc-node d1" role="listitem" tabindex="0">
+          <div class="pn-ring" style="--deg:360deg">
+            <div class="pn-ico" aria-hidden="true">📝</div>
+            <div class="pn-num">01</div>
+          </div>
+          <div class="pn-title">Creation</div>
+          <div class="pn-sub">Upload or create in-platform</div>
+        </div>
+        <div class="proc-node d2" role="listitem" tabindex="0">
+          <div class="pn-ring">
+            <div class="pn-ico" aria-hidden="true">🏷️</div>
+            <div class="pn-num">02</div>
+          </div>
+          <div class="pn-title">Metadata</div>
+          <div class="pn-sub">Tag and classify automatically</div>
+        </div>
+        <div class="proc-node d3" role="listitem" tabindex="0">
+          <div class="pn-ring">
+            <div class="pn-ico" aria-hidden="true">🔀</div>
+            <div class="pn-num">03</div>
+          </div>
+          <div class="pn-title">Routing</div>
+          <div class="pn-sub">Intelligent workflow dispatch</div>
+        </div>
+        <div class="proc-node d4" role="listitem" tabindex="0">
+          <div class="pn-ring" style="--deg:360deg">
+            <div class="pn-ico" aria-hidden="true">✅</div>
+            <div class="pn-num">04</div>
+          </div>
+          <div class="pn-title">Approval</div>
+          <div class="pn-sub">Multi-path sign-off flows</div>
+        </div>
+        <div class="proc-node d5" role="listitem" tabindex="0">
+          <div class="pn-ring">
+            <div class="pn-ico" aria-hidden="true">🔁</div>
+            <div class="pn-num">05</div>
+          </div>
+          <div class="pn-title">Versioning</div>
+          <div class="pn-sub">All revisions tracked &amp; safe</div>
+        </div>
+        <div class="proc-node d6" role="listitem" tabindex="0">
+          <div class="pn-ring">
+            <div class="pn-ico" aria-hidden="true">📦</div>
+            <div class="pn-num">06</div>
+          </div>
+          <div class="pn-title">Archival</div>
+          <div class="pn-sub">Policy-driven auto-archive</div>
+        </div>
+        <div class="proc-node d7" role="listitem" tabindex="0">
+          <div class="pn-ring" style="--deg:360deg">
+            <div class="pn-ico" aria-hidden="true">📊</div>
+            <div class="pn-num">07</div>
+          </div>
+          <div class="pn-title">Reporting</div>
+          <div class="pn-sub">Full audit &amp; analytics output</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== SECURITY ======================== -->
+  <section id="security">
+    <div class="wrap">
+      <div class="sec-split">
+        <div class="sr-l">
+          <div class="eyebrow">
+            <div class="eyebrow-line"></div><span class="eyebrow-text">Security & Compliance</span>
+          </div>
+          <h2 class="section-title">Enterprise<br />Grade.<br /><span class="dim">Zero Compromise.</span></h2>
+          <p>Built from the ground up with security and regulatory compliance as core requirements — not bolt-on
+            afterthoughts.</p>
+          <div class="sec-feat-list" role="list">
+            <div class="sfl-item" role="listitem" tabindex="0">
+              <div class="sfl-icon-wrap" aria-hidden="true">🔐</div>
+              <div>
+                <div class="sfl-title">Role-Based Access Control</div>
+                <div class="sfl-body">Granular RBAC with custom permission sets per department</div>
+              </div>
+            </div>
+            <div class="sfl-item" role="listitem" tabindex="0">
+              <div class="sfl-icon-wrap" aria-hidden="true">🔑</div>
+              <div>
+                <div class="sfl-title">Multi-Factor Authentication</div>
+                <div class="sfl-body">MFA enforced across all user tiers at every login</div>
+              </div>
+            </div>
+            <div class="sfl-item" role="listitem" tabindex="0">
+              <div class="sfl-icon-wrap" aria-hidden="true">🛡️</div>
+              <div>
+                <div class="sfl-title">End-to-End Encryption</div>
+                <div class="sfl-body">All data encrypted at rest and in transit, always</div>
+              </div>
+            </div>
+            <div class="sfl-item" role="listitem" tabindex="0">
+              <div class="sfl-icon-wrap" aria-hidden="true">🚫</div>
+              <div>
+                <div class="sfl-title">Instant Access Revocation</div>
+                <div class="sfl-body">Revoke access immediately with full activity trail</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="sr-r" style="position:relative">
+          <div class="sec-glow-orb" aria-hidden="true"></div>
+          <div class="compliance-frame">
+            <div class="cf-title">Compliance Metrics</div>
+            <div class="cf-metric">
+              <div class="cf-row"><span class="cf-name">Audit Trail Completeness</span><span class="cf-pct">100%</span>
+              </div>
+              <div class="cf-track">
+                <div class="cf-bar" style="--w:100%" data-w="100%"></div>
+              </div>
+            </div>
+            <div class="cf-metric">
+              <div class="cf-row"><span class="cf-name">Version Tracking Accuracy</span><span class="cf-pct">100%</span>
+              </div>
+              <div class="cf-track">
+                <div class="cf-bar" style="--w:100%" data-w="100%"></div>
+              </div>
+            </div>
+            <div class="cf-metric">
+              <div class="cf-row"><span class="cf-name">RBAC Enforcement Coverage</span><span class="cf-pct">100%</span>
+              </div>
+              <div class="cf-track">
+                <div class="cf-bar" style="--w:100%" data-w="100%"></div>
+              </div>
+            </div>
+            <div class="cf-metric">
+              <div class="cf-row"><span class="cf-name">Regulatory Readiness</span><span class="cf-pct">98%</span></div>
+              <div class="cf-track">
+                <div class="cf-bar" style="--w:98%" data-w="98%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="sec-pills" role="list">
+            <div class="sec-pill" role="listitem" tabindex="0">
+              <div class="sp-val">∞</div>
+              <div class="sp-lbl">Scalable Users</div>
+            </div>
+            <div class="sec-pill" role="listitem" tabindex="0">
+              <div class="sp-val">4</div>
+              <div class="sp-lbl">Deploy Modes</div>
+            </div>
+            <div class="sec-pill" role="listitem" tabindex="0">
+              <div class="sp-val">99.9%</div>
+              <div class="sp-lbl">Uptime SLA</div>
+            </div>
+            <div class="sec-pill" role="listitem" tabindex="0">
+              <div class="sp-val">N+</div>
+              <div class="sp-lbl">Locations</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== COMPARE ======================== -->
+  <section id="compare">
+    <div class="wrap">
+      <div class="comp-header sr">
+        <div class="eyebrow" style="justify-content:center">
+          <div class="eyebrow-line"></div><span class="eyebrow-text">Competitive Analysis</span>
+        </div>
+        <h2 class="section-title">Why Choose<br /><span class="dim">DMSNEXT?</span></h2>
+      </div>
+      <div class="comp-table sr" style="overflow-x:auto" role="table" aria-label="Feature comparison">
+        <div style="min-width:600px">
+          <div class="ct-head" role="row">
+            <div class="ct-h-cap" role="columnheader">Capability</div>
+            <div class="ct-h-cap" role="columnheader">★ DMSNEXT</div>
+            <div class="ct-h-cap" role="columnheader">Other Platforms</div>
+          </div>
+          <div role="rowgroup">
+            <div class="ct-row" role="row">
+              <div class="ct-cell" role="cell">Purpose-Built Document Lifecycle</div>
+              <div class="ct-cell yes" role="cell">✓ Designed for structured DMS</div>
+              <div class="ct-cell no" role="cell">✗ Primarily file storage</div>
+            </div>
+            <div class="ct-row" role="row">
+              <div class="ct-cell" role="cell">Workflow Flexibility (Serial/Parallel/Hybrid)</div>
+              <div class="ct-cell yes" role="cell">✓ Easy low-complexity config</div>
+              <div class="ct-cell warn" role="cell">⚠ Complex setup required</div>
+            </div>
+            <div class="ct-row" role="row">
+              <div class="ct-cell" role="cell">Deployment Options</div>
+              <div class="ct-cell yes" role="cell">✓ Cloud / On-Prem / SaaS</div>
+              <div class="ct-cell yes" role="cell">✓ Cloud / On-Prem only</div>
+            </div>
+            <div class="ct-row" role="row">
+              <div class="ct-cell" role="cell">Cost Structure</div>
+              <div class="ct-cell yes" role="cell">✓ Transparent Pay-as-you-Go</div>
+              <div class="ct-cell warn" role="cell">⚠ High tiered licensing</div>
+            </div>
+            <div class="ct-row" role="row">
+              <div class="ct-cell" role="cell">Implementation Speed</div>
+              <div class="ct-cell yes" role="cell">✓ Fast deployment</div>
+              <div class="ct-cell warn" role="cell">⚠ Moderate to slow</div>
+            </div>
+            <div class="ct-row" role="row">
+              <div class="ct-cell" role="cell">Enterprise Security (RBAC, Encryption, Audit)</div>
+              <div class="ct-cell yes" role="cell">✓ Built-in, zero config</div>
+              <div class="ct-cell yes" role="cell">✓ Available (extra cost)</div>
+            </div>
+            <div class="ct-row" role="row">
+              <div class="ct-cell" role="cell">Integration Capability</div>
+              <div class="ct-cell yes" role="cell">✓ API, Google SSO, Jira, ERP</div>
+              <div class="ct-cell yes" role="cell">✓ Microsoft ecosystem strong</div>
+            </div>
+            <div class="ct-row" role="row">
+              <div class="ct-cell" role="cell">Support Model</div>
+              <div class="ct-cell yes" role="cell">✓ Direct vendor — L1/L2/L3</div>
+              <div class="ct-cell no" role="cell">✗ Indirect partner-based</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== INTEGRATIONS ======================== -->
+  <section id="integrations" style="background:var(--ink);padding:90px 0">
+    <div class="wrap">
+      <div class="int-inner">
+        <div class="int-text sr-l">
+          <div class="eyebrow">
+            <div class="eyebrow-line"></div><span class="eyebrow-text">Integrations & Deployment</span>
+          </div>
+          <h2 class="section-title" style="font-size:clamp(2.4rem,4vw,3.8rem)">Connect to<br />Your<br /><span
+              class="dim">Ecosystem</span></h2>
+          <p style="margin-top:16px">API-first architecture means DMSNEXT integrates with every tool your team already
+            uses. Deploy wherever your org requires.</p>
+          <div class="deploy-strip" style="margin-top:36px" role="list">
+            <div class="dep-item" role="listitem" tabindex="0">
+              <div class="dep-dot" aria-hidden="true"></div>
+              <div class="dep-label">On-Premise</div>
+            </div>
+            <div class="dep-item" role="listitem" tabindex="0">
+              <div class="dep-dot" aria-hidden="true"></div>
+              <div class="dep-label">Private Cloud</div>
+            </div>
+            <div class="dep-item" role="listitem" tabindex="0">
+              <div class="dep-dot" aria-hidden="true"></div>
+              <div class="dep-label">AWS / Azure</div>
+            </div>
+            <div class="dep-item" role="listitem" tabindex="0">
+              <div class="dep-dot" aria-hidden="true"></div>
+              <div class="dep-label">SaaS Model</div>
+            </div>
+          </div>
+        </div>
+        <div class="int-logos sr-r" role="list">
+          <div class="int-logo d1" role="listitem" tabindex="0">
+            <div class="int-logo-icon" aria-hidden="true">🔍</div>
+            <div class="int-logo-name">Google SSO</div>
+          </div>
+          <div class="int-logo d2" role="listitem" tabindex="0">
+            <div class="int-logo-icon" aria-hidden="true">🔷</div>
+            <div class="int-logo-name">Jira</div>
+          </div>
+          <div class="int-logo d3" role="listitem" tabindex="0">
+            <div class="int-logo-icon" aria-hidden="true">📘</div>
+            <div class="int-logo-name">Confluence</div>
+          </div>
+          <div class="int-logo d4" role="listitem" tabindex="0">
+            <div class="int-logo-icon" aria-hidden="true">🏭</div>
+            <div class="int-logo-name">ERP Systems</div>
+          </div>
+          <div class="int-logo d5" role="listitem" tabindex="0">
+            <div class="int-logo-icon" aria-hidden="true">👥</div>
+            <div class="int-logo-name">HRMS</div>
+          </div>
+          <div class="int-logo d6" role="listitem" tabindex="0">
+            <div class="int-logo-icon" aria-hidden="true">🔗</div>
+            <div class="int-logo-name">REST API</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== PRICING ======================== -->
+  <section id="pricing">
+    <div class="wrap">
+      <div class="pricing-header sr">
+        <div class="eyebrow" style="justify-content:center">
+          <div class="eyebrow-line"></div><span class="eyebrow-text">Pricing & Support</span>
+        </div>
+        <h2 class="section-title">Pricing That<br /><span class="dim">Scales With You</span></h2>
+        <p>Start lean, scale freely. Choose the model that fits your org today — switch anytime as you grow.</p>
+      </div>
+      <div class="pricing-grid sr">
+        <div class="pc d1" tabindex="0">
+          <div class="pc-tag">Starter</div>
+          <div class="pc-title">Subscription</div>
+          <div class="pc-sub">Predictable monthly billing for teams with stable usage patterns.</div>
+          <div class="pc-item">Core DMS modules included</div>
+          <div class="pc-item">Up to 50 users</div>
+          <div class="pc-item">Cloud deployment</div>
+          <div class="pc-item">L1/L2 support included</div>
+          <div class="pc-item">Standard SLA commitments</div>
+        </div>
+        <div class="pc best d2" tabindex="0">
+          <div class="pc-tag">Most Popular</div>
+          <div class="pc-title">Pay-as-you-Go</div>
+          <div class="pc-sub">Only pay for what you use — perfect for scaling organizations with variable demand.</div>
+          <div class="pc-item">All modules, full access</div>
+          <div class="pc-item">Unlimited users</div>
+          <div class="pc-item">Any deployment model</div>
+          <div class="pc-item">L1/L2/L3 support tiers</div>
+          <div class="pc-item">Premium SLA + escalation paths</div>
+        </div>
+        <div class="pc d3" tabindex="0">
+          <div class="pc-tag">Enterprise</div>
+          <div class="pc-title">Modular</div>
+          <div class="pc-sub">Build your own stack. Activate only the modules your organization actually needs.</div>
+          <div class="pc-item">À-la-carte module selection</div>
+          <div class="pc-item">Multi-location deployment</div>
+          <div class="pc-item">Custom ERP/HRMS integrations</div>
+          <div class="pc-item">Dedicated account manager</div>
+          <div class="pc-item">Negotiated custom SLA</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== CTA ======================== -->
+  <section id="cta">
+    <div class="wrap">
+      <div class="cta-box sr">
+        <div class="cta-box-inner">
+          <h2>Ready to Take<br />Control of<br /><em>Everything?</em></h2>
+          <p>Join enterprises, institutions, and growing businesses that have transformed document chaos into governed,
+            compliant, automated lifecycle management.</p>
+          <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
+            <a href="https://edmsnext.com/" target="_blank" rel="noopener" class="btn-fire"
+              style="font-size:1rem;padding:18px 40px">Get Started Today <svg class="btn-arrow" width="20" height="20"
+                viewBox="0 0 20 20" fill="none">
+                <path d="M4 10h12M10 4l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round" />
+              </svg></a>
+            <a href="mailto:info@edmsnext.com" class="btn-ghost" style="font-size:1rem;padding:17px 40px">Request a
+              Demo</a>
+          </div>
+          <div class="cta-contacts">
+            <div class="ctc-item">
+              <div class="ctc-icon" aria-hidden="true">📞</div>
+              <div>
+                <div class="ctc-lbl">Phone</div>
+                <div class="ctc-val">+1 214 280 0066</div>
+              </div>
+            </div>
+            <div class="ctc-item">
+              <div class="ctc-icon" aria-hidden="true">🌐</div>
+              <div>
+                <div class="ctc-lbl">Website</div>
+                <div class="ctc-val">edmsnext.com</div>
+              </div>
+            </div>
+            <div class="ctc-item">
+              <div class="ctc-icon" aria-hidden="true">✉️</div>
+              <div>
+                <div class="ctc-lbl">Email</div>
+                <div class="ctc-val">info@edmsnext.com</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== FOOTER ======================== -->
+  <footer>
+    <div class="wrap">
+      <div class="foot-inner">
+        <div class="logo">
+          <div class="logo-hex" aria-hidden="true">D</div>
+          <div>
+            <div class="logo-name" style="font-size:1.1rem">DMS<span>NEXT</span></div>
+            <div
+              style="font-size:.65rem;color:rgba(255,255,255,.25);font-family:var(--font-mono);letter-spacing:.1em;text-transform:uppercase;margin-top:2px">
+              Intelligent Lifecycle Mgmt</div>
+          </div>
+        </div>
+        <div class="foot-links">
+          <a href="#modules">Modules</a>
+          <a href="#features">Features</a>
+          <a href="#process">Process</a>
+          <a href="#security">Security</a>
+          <a href="#compare">Compare</a>
+          <a href="#pricing">Pricing</a>
+          <a href="https://edmsnext.com/" target="_blank" rel="noopener">Website ↗</a>
+        </div>
+        <div class="foot-copy">© 2025 DMSNEXT · All Rights Reserved</div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================== SCRIPTS ======================== -->
+  <script>
+    /* CURSOR */
+    const dot = document.getElementById('cursor-dot');
+    const ring = document.getElementById('cursor-ring');
+    let mx = 0, my = 0, rx = 0, ry = 0;
+    document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; dot.style.left = mx + 'px'; dot.style.top = my + 'px' }, { passive: true });
+    function animRing() { rx += (mx - rx) * .12; ry += (my - ry) * .12; ring.style.left = rx + 'px'; ring.style.top = ry + 'px'; requestAnimationFrame(animRing) } animRing();
+    document.querySelectorAll('a,button,[tabindex="0"]').forEach(el => { el.addEventListener('mouseenter', () => document.body.classList.add('cursor-hover')); el.addEventListener('mouseleave', () => document.body.classList.remove('cursor-hover')) });
+
+    /* NAV SCROLL */
+    const nav = document.getElementById('mainNav');
+    window.addEventListener('scroll', () => nav.classList.toggle('solid', scrollY > 50), { passive: true });
+
+    /* MOBILE MENU */
+    const btn = document.getElementById('mobBtn'); const mob = document.getElementById('mobNav');
+    function closeMob() { mob.classList.remove('show'); btn.setAttribute('aria-expanded', 'false'); document.body.style.overflow = '' }
+    btn.addEventListener('click', () => { const o = mob.classList.toggle('show'); btn.setAttribute('aria-expanded', String(o)); document.body.style.overflow = o ? 'hidden' : '' });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMob() });
+
+    /* HERO CANVAS — particle mesh */
+    (function () {
+      const c = document.getElementById('hero-canvas');
+      const ctx = c.getContext('2d');
+      let W, H, particles = [];
+      function resize() { W = c.width = window.innerWidth; H = c.height = window.innerHeight }
+      resize(); window.addEventListener('resize', resize, { passive: true });
+      class P { constructor() { this.reset() } reset() { this.x = Math.random() * W; this.y = Math.random() * H; this.vx = (Math.random() - .5) * .3; this.vy = (Math.random() - .5) * .3; this.size = Math.random() * 1.5 + .5; this.life = Math.random() * Math.PI * 2 } update() { this.x += this.vx; this.y += this.vy; this.life += .008; if (this.x < 0 || this.x > W || this.y < 0 || this.y > H) this.reset() } draw() { const a = Math.abs(Math.sin(this.life)) * .7; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fillStyle = `rgba(46,111,190,${a})`; ctx.fill() } }
+      for (let i = 0; i < 120; i++)particles.push(new P());
+      function drawLines() { const MAX_DIST = 120; for (let i = 0; i < particles.length; i++) { for (let j = i + 1; j < particles.length; j++) { const dx = particles[i].x - particles[j].x, dy = particles[i].y - particles[j].y, d = Math.sqrt(dx * dx + dy * dy); if (d < MAX_DIST) { const a = (1 - d / MAX_DIST) * .18; ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y); ctx.strokeStyle = `rgba(27,79,138,${a})`; ctx.lineWidth = .8; ctx.stroke() } } } }
+      function loop() { ctx.clearRect(0, 0, W, H); drawLines(); particles.forEach(p => { p.update(); p.draw() }); requestAnimationFrame(loop) } loop();
+    })();
+
+    /* SCROLL REVEAL */
+    const srEls = document.querySelectorAll('.sr,.sr-l,.sr-r');
+    const io = new IntersectionObserver(entries => { entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }) }, { threshold: .08, rootMargin: '0px 0px -30px 0px' });
+    srEls.forEach(el => io.observe(el));
+
+    /* ANIMATED BARS */
+    const bars = document.querySelectorAll('.sg-fill,.cf-bar');
+    const bObs = new IntersectionObserver(entries => { entries.forEach(e => { if (e.isIntersecting) { setTimeout(() => e.target.classList.add('on'), 200); bObs.unobserve(e.target) } }) }, { threshold: .5 });
+    bars.forEach(b => bObs.observe(b));
+
+    /* SMOOTH SCROLL */
+    document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const t = document.querySelector(a.getAttribute('href')); if (t) { e.preventDefault(); closeMob(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }) } }));
+
+    /* TILT on module/feature cards */
+    document.querySelectorAll('.mod-card,.feat-block,.stat-glass,.ch-card,.sec-pill').forEach(card => {
+      card.addEventListener('mousemove', e => {
+        const r = card.getBoundingClientRect();
+        const x = ((e.clientX - r.left) / r.width - .5) * 12;
+        const y = ((e.clientY - r.top) / r.height - .5) * -12;
+        card.style.transform = `perspective(600px) rotateY(${x}deg) rotateX(${y}deg) translateZ(6px)`;
+      });
+      card.addEventListener('mouseleave', () => { card.style.transform = ''; });
+    });
+
+    /* CHIPS toggle */
+    document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { document.querySelectorAll('.chip').forEach(x => x.classList.remove('active')); c.classList.add('active') }));
+  </script>
+</body>
+
+</html>
